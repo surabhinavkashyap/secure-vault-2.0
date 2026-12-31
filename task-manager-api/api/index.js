@@ -3,9 +3,16 @@ const { createApp } = require('../app')
 let appPromise = null
 
 module.exports = async (req, res) => {
-  if (!appPromise) {
-    appPromise = createApp().then(({ app }) => app)
+  try {
+    if (!appPromise) {
+      appPromise = createApp().then(({ app }) => app)
+    }
+    const app = await appPromise
+    return app(req, res)
+  } catch (error) {
+    appPromise = null
+    res.statusCode = 500
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: error.message || 'Unable to start SecureVault.' }))
   }
-  const app = await appPromise
-  return app(req, res)
 }

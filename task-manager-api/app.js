@@ -97,6 +97,14 @@ function createRateLimiter({ windowMs, maximum, message }) {
   }
 }
 
+function readRequiredConfig(name, explicitValue) {
+  const value = explicitValue || process.env[name]
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`Missing required ${name}. Set ${name} in the environment or a local .env file before starting SecureVault.`)
+  }
+  return value
+}
+
 function isAllowedOrigin(origin) {
   if (!origin) return true
   try {
@@ -126,8 +134,8 @@ function issueSession(secret, userId) {
 }
 
 async function createApp(options = {}) {
-  const mongoUri = options.mongoUri || process.env.MONGODB_URI || 'mongodb+srv://vaultadmin:VaultPass12345@cluster0.1apoj45.mongodb.net/securevault?retryWrites=true&w=majority'
-  const jwtSecret = options.jwtSecret || process.env.JWT_SECRET || 'ab597b3c598e3ef80101b23908c9df99c3901eab4a888426868c9061f67b37990cb7bf10872550fb81c62da9301efdde'
+  const mongoUri = readRequiredConfig('MONGODB_URI', options.mongoUri)
+  const jwtSecret = readRequiredConfig('JWT_SECRET', options.jwtSecret)
 
   const frontendDirectory = options.frontendDirectory || path.resolve(__dirname, '..', 'task-manager-frontend', 'dist')
   const app = express()
@@ -137,9 +145,6 @@ async function createApp(options = {}) {
   // Ensure DB connects lazily on demand
   app.use(async (req, res, next) => {
     if (req.path === '/api/health') return next()
-    if (!mongoUri) {
-      return res.status(500).json({ error: 'MONGODB_URI environment variable is not set on Vercel.' })
-    }
     try {
       await connectDB(mongoUri)
       next()
